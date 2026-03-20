@@ -123,6 +123,23 @@ body {
   box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
 }
 
+.requiredAsterisk {
+  color: var(--danger);
+  font-weight: 900;
+  margin-left: 4px;
+}
+
+.inputError {
+  border-color: rgba(220, 38, 38, 0.75);
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.12);
+}
+
+.fieldError {
+  color: var(--danger);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
 .formActions {
   grid-column: 1 / -1;
   display: flex;
