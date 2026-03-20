@@ -1,35 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
-const toNumber = (v) => {
-  const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) ? n : NaN;
-};
+import CartItems from "./components/CartItems.jsx";
+import CartSummary from "./components/CartSummary.jsx";
 
-function formatMoney(amount) {
-  if (!Number.isFinite(amount)) return "$0.00";
-  return new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(amount);
-}
-
-async function fetchCart() {
-  const res = await fetch("/api/cart");
-  if (!res.ok) throw new Error("Failed to fetch cart");
-  return res.json();
-}
-
-async function addItem(item) {
-  const res = await fetch("/api/cart/items", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(item),
-  });
-  if (!res.ok) throw new Error("Failed to add item");
-  return res.json();
-}
-
-async function removeItem(sku) {
-  const res = await fetch(`/api/cart/items/${encodeURIComponent(sku)}`, { method: "DELETE" });
-  if (!res.ok && res.status !== 204) throw new Error("Failed to remove item");
-}
+import { addItem, buildAddPayload, fetchCart, removeItem } from "./api/cartApi.js";
 
 export default function App() {
   const [cart, setCart] = useState({ items: [], totalQty: 0, totalPrice: 0 });
@@ -40,24 +14,24 @@ export default function App() {
   const [price, setPrice] = useState("");
   const [qty, setQty] = useState("");
 
-  const totalItemsText = useMemo(() => `${cart.totalQty} item(s)`, [cart.totalQty]);
+  async function loadCart() {
+    try {
+      const next = await fetchCart();
+      setCart(next);
+    } catch (e) {
+      setError(e.message || "Error");
+    }
+  }
 
   useEffect(() => {
-    fetchCart()
-      .then(setCart)
-      .catch((e) => setError(e.message || "Error"));
+    loadCart();
   }, []);
 
   async function handleAdd(e) {
     e.preventDefault();
     setError("");
 
-    const payload = {
-      sku: sku.trim(),
-      name: name.trim(),
-      price: toNumber(price),
-      qty: Number(qty),
-    };
+    const payload = buildAddPayload({ sku, name, price, qty });
 
     try {
       const updated = await addItem(payload);
@@ -75,8 +49,7 @@ export default function App() {
     setError("");
     try {
       await removeItem(skuToRemove);
-      const updated = await fetchCart();
-      setCart(updated);
+      await loadCart();
     } catch (e) {
       setError(e.message || "Error");
     }
@@ -88,13 +61,7 @@ export default function App() {
         <h1 className="appTitle">AI Cart Manager</h1>
       </header>
 
-      <section className="summaryCard" aria-label="Cart summary">
-        <div className="summaryLine">{totalItemsText}</div>
-        <div className="summaryTotal">
-          <span className="summaryTotalLabel">Total:</span>
-          <span className="summaryTotalValue">{formatMoney(cart.totalPrice)}</span>
-        </div>
-      </section>
+      <CartSummary totalQty={cart.totalQty} totalPrice={cart.totalPrice} />
 
       {error ? (
         <div className="errorBanner" role="alert" aria-live="polite">
@@ -171,31 +138,7 @@ export default function App() {
 
       <section className="panel">
         <h2 className="panelTitle">Items</h2>
-      {cart.items.length === 0 ? (
-        <div className="emptyState">Cart is empty. Add an item above.</div>
-      ) : (
-        <div className="itemsGrid">
-          {cart.items.map((it) => (
-            <div key={it.sku} className="itemCard">
-              <div className="itemTop">
-                <div>
-                  <div className="itemName">{it.name}</div>
-                  <div className="itemSku">SKU: {it.sku}</div>
-                </div>
-                <div className="itemRight">
-                  <div className="itemQty">Qty: {it.qty}</div>
-                  <div className="itemLineTotal">{formatMoney(it.qty * it.price)}</div>
-                </div>
-              </div>
-              <div className="itemActions">
-                <button type="button" className="btn btnDanger" onClick={() => handleRemove(it.sku)}>
-                  Remove
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+        <CartItems items={cart.items} onRemove={handleRemove} />
       </section>
     </div>
   );
