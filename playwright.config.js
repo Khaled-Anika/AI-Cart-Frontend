@@ -1,4 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
+import { defineCoverageReporterConfig } from "@bgotink/playwright-coverage";
+
+const isCoverageRun = process.env.PLAYWRIGHT_COVERAGE === "1";
 
 export default defineConfig({
   testDir: "./tests",
@@ -10,6 +13,24 @@ export default defineConfig({
     baseURL: "http://localhost:5173",
     trace: "on-first-retry",
   },
+  reporter: isCoverageRun
+    ? [
+        ["list"],
+        [
+          "@bgotink/playwright-coverage",
+          defineCoverageReporterConfig({
+            resultDir: "coverage",
+            reports: [
+              ["html", { subdir: "html" }],
+              ["lcovonly", { file: "lcov.info" }],
+              ["text-summary", { file: null }],
+            ],
+            sourceRoot: ".",
+            exclude: ["tests/**", "playwright.config.js"],
+          }),
+        ],
+      ]
+    : [["list"]],
   webServer: {
     command: "npm run dev -- --host 0.0.0.0 --port 5173",
     url: "http://localhost:5173",
